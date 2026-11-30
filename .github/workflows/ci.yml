@@ -1,0 +1,46 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm dev:prepare
+      - run: pnpm lint
+      - run: pnpm test:types
+
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        nuxt: ['3', '4']
+    name: test (Nuxt ${{ matrix.nuxt }})
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Swap in Nuxt 3 for this job only, so the two majors never share one install.
+      - if: matrix.nuxt == '3'
+        run: pnpm add -D nuxt@^3.21.0 @nuxt/schema@^3.21.0
+      - run: pnpm dev:prepare
+      - run: pnpm test
+      - run: pnpm prepack
